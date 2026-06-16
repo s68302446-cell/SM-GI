@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini AI</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* অফিশিয়াল জেমিনির মতো ডার্ক গ্লো ব্যাকগ্রাউন্ড */
+        body {
+            background: radial-gradient(circle at bottom, #0d1527 0%, #05070f 70%);
+            display: flex;
+            height: 100vh;
+            color: #ffffff;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* -----------------------
+           সাইডবার স্টাইল (Google Gemini Style)
+        -------------------------- */
+        .sidebar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 280px;
+            height: 100%;
+            background-color: #0b0e14;
+            border-right: 1px solid #1e293b;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 10;
+            transform: translateX(-100%);
+        }
+
+        .sidebar.open {
+            transform: translateX(0);
+        }
+
+        .sidebar-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(2px);
+            display: none;
+            z-index: 9;
+        }
+
+        .sidebar-overlay.show {
+            display: block;
+        }
+
+        .new-chat-btn {
+            background: #1e293b;
+            color: white;
+            border: 1px solid #334155;
+            padding: 14px;
+            border-radius: 16px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            transition: background 0.2s;
+        }
+        .new-chat-btn:hover {
+            background: #334155;
+        }
+
+        /* সাইডবারে API Key এর ঘর */
+        .api-settings-box {
+            background: #131824;
+            border: 1px solid #222f43;
+            padding: 12px;
+            border-radius: 14px;
+            margin-bottom: 20px;
+        }
+        .api-settings-box p {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            margin-bottom: 6px;
+        }
+        .api-settings-box input {
+            width: 100%;
+            padding: 8px 10px;
+            background: #05070f;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            color: white;
+            font-size: 0.85rem;
+            outline: none;
+        }
+
+        .menu-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .menu-title {
+            font-size: 0.75rem;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            padding-left: 10px;
+        }
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            color: #94a3b8;
+            border-radius: 12px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+        }
+        .menu-item:hover, .menu-item.active {
+            background-color: #1c2333;
+            color: #ffffff;
+        }
+
+        /* -----------------------
+           টপ হেডার বার
+        -------------------------- */
+        .app-header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 18px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 5;
+            background: linear-gradient(to bottom, rgba(5,7,15,0.8), transparent);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        #toggle-sidebar {
+            background: none;
+            border: none;
+            color: #e2e8f0;
+            font-size: 1.3rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+
+        .model-selector {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: #e2e8f0;
+            cursor: pointer;
+        }
+        .model-selector i { font-size: 0.8rem; color: #94a3b8; margin-left: 2px; }
+
+        .header-right .edit-icon {
+            color: #e2e8f0;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        /* -----------------------
+           মেন স্ক্রিন ও চ্যাট এরিয়া
+        -------------------------- */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            position: relative;
+            padding-top: 75px;
+        }
+
+        /* ওয়েলকাম স্ক্রিন (Gemini Sparkle) */
+        .welcome-screen {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 90%;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .gemini-sparkle {
+            width: 50px;
+            height: 50px;
+            position: relative;
+            background: radial-gradient(circle, #fff 10%, transparent 60%);
+            animation: pulse-glow 3s infinite ease-in-out;
+        }
+        .gemini-sparkle::before, .gemini-sparkle::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #4285f4, #9b51e0, #e94235, #fbbc05);
+            border-radius: 50% 0 50% 0;
+            transform: rotate(45deg);
+        }
+        .gemini-sparkle::after {
+            transform: rotate(-45deg);
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.1); opacity: 1; }
+        }
+
+        .welcome-screen h1 {
+            font-size: 1.8rem;
+            font-weight: 400;
+            color: #e2e8f0;
+        }
+
+        /* চ্যাট স্ক্রল বক্স */
+        .chat-box {
+            flex: 1;
+            padding: 10px 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 95px;
+        }
+
+        /* মেসেজ বাবল স্টাইল */
+        .message {
+            margin-bottom: 22px;
+            max-width: 85%;
+            font-size: 1.05rem;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        .user-message {
+            align-self: flex-end;
+            background-color: #1e293b;
+            padding: 12px 20px;
+            border-radius: 22px;
+            color: #f8fafc;
+        }
+
+        .bot-message {
+            align-self: flex-start;
+            color: #e2e8f0;
+            width: 100%;
+            max-width: 100%;
+            padding-left: 5px;
+        }
+        .bot-message ul, .bot-message ol { margin-left: 22px; margin-top: 8px; }
+        .bot-message p { margin-bottom: 10px; }
+
+        .chat-image {
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 16px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        /* টাইপিং অ্যানিমেশন */
+        .typing-indicator {
+            align-self: flex-start;
+            display: none;
+            padding-left: 5px;
+            margin-bottom: 22px;
+        }
+        .dot {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: #3b82f6;
+            border-radius: 50%;
+            animation: bounce 1.3s infinite;
+            margin-right: 4px;
+        }
+        .dot:nth-child(2) { animation-delay: 0.15s; background: #9b51e0; }
+        .dot:nth-child(3) { animation-delay: 0.3s; background: #e94235; }
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-6px); }
+        }
+
+        /* ইমেজ প্রিভিউ */
+        .image-preview-container {
+            position: absolute;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 40px);
+            max-width: 600px;
+            padding: 10px;
+            background-color: #131824;
+            border: 1px solid #222f43;
+            border-radius: 16px;
+            display: none;
+            align-items: center;
+            z-index: 4;
+        }
+        #preview-img {
+            width: 45px;
+            height: 45px;
+            object-fit: cover;
+            border-radius: 10px;
+        }
+        #cancel-img-btn {
+            background: none;
+            border: none;
+            color: #ef4444;
+            margin-left: auto;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+
+        /* -----------------------
+           ভাসমান ইনপুট বার (Floating Pill Input)
+        -------------------------- */
+        .input-container-wrapper {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            padding: 0 20px;
+            display: flex;
+            justify-content: center;
+            z-index: 5;
+        }
+
+        .chat-input-area {
+            width: 100%;
+            max-width: 600px;
+            background-color: #131824;
+            border: 1px solid #222f43;
+            border-radius: 35px;
+            display: flex;
+            align-items: center;
+            padding: 6px 8px 6px 18px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .file-label {
+            color: #94a3b8;
+            font-size: 1.3rem;
+            cursor: pointer;
+            margin-right: 12px;
+            display: flex;
+            align-items: center;
+        }
+        #file-input { display: none; }
+
+        .input-wrapper {
+            flex: 1;
+            display: flex;
+            align-items: center;
+        }
+
+        #user-input {
+            width: 100%;
+            border: none;
+            outline: none;
+            font-size: 1.05rem;
+            background: transparent;
+            color: #ffffff;
+            padding: 10px 0;
+        }
+        #user-input::placeholder {
+            color: #4b5563;
+        }
+
+        #voice-btn {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 0 10px;
+        }
+        #voice-btn.recording { color: #ef4444; }
+
+        #send-btn {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            transition: background 0.2s;
+        }
+        #send-btn:hover {
+            background-color: #2563eb;
+        }
+    </style>
+</head>
+<body>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<div class="sidebar" id="sidebar">
+    <button class="new-chat-btn" onclick="createNewChat()">
+        <i class="fa-solid fa-plus"></i> New Chat
+    </button>
+    
+    <div class="api-settings-box">
+        <p><i class="fa-solid fa-key"></i> Enter Gemini API Key:</p>
+        <input type="password" id="api-key-input" placeholder="AIzaSy...">
+    </div>
+
+    <div class="menu-section">
+        <div class="menu-title">Recent</div>
+        <a href="#" class="menu-item active"><i class="fa-regular fa-message"></i> Current Chat</a>
+        <a href="#" class="menu-item"><i class="fa-solid fa-clock-rotate-left"></i> History</a>
+        <a href="#" class="menu-item"><i class="fa-solid fa-images"></i> Image Library</a>
+    </div>
+</div>
+
+<div class="main-content">
+    
+    <div class="app-header">
+        <div class="header-left">
+            <button id="toggle-sidebar"><i class="fa-solid fa-bars"></i></button>
+            <div class="model-selector">
+                Gemini Flash <i class="fa-solid fa-chevron-down"></i>
+            </div>
+        </div>
+        <div class="header-right">
+            <i class="fa-solid fa-pen-to-square edit-icon" onclick="createNewChat()"></i>
+        </div>
+    </div>
+
+    <div class="welcome-screen" id="welcome-screen">
+        <div class="gemini-sparkle"></div>
+        <h1>Ask away, Shayaan!</h1>
+    </div>
+
+    <div class="chat-box" id="chat-box">
+        <div class="typing-indicator" id="typing-indicator">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+        </div>
+    </div>
+
+    <div class="image-preview-container" id="image-preview-container">
+        <img id="preview-img" src="" alt="Preview">
+        <button id="cancel-img-btn"><i class="fa-solid fa-circle-xmark"></i></button>
+    </div>
+    
+    <div class="input-container-wrapper">
+        <div class="chat-input-area">
+            <label for="file-input" class="file-label">
+                <i class="fa-solid fa-plus"></i>
+            </label>
+            <input type="file" id="file-input" accept="image/*">
+
+            <div class="input-wrapper">
+                <input type="text" id="user-input" placeholder="Ask Gemini" autocomplete="off">
+                <button id="voice-btn" title="মুখে বলুন"><i class="fa-solid fa-microphone"></i></button>
+            </div>
+
+            <button id="send-btn"><i class="fa-solid fa-arrow-up"></i></button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebar-overlay');
+    const toggleSidebar = document.getElementById('toggle-sidebar');
+    const chatBox = document.getElementById('chat-box');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const typingIndicator = document.getElementById('typing-indicator');
+    const fileInput = document.getElementById('file-input');
+    const imagePreviewContainer = document.getElementById('image-preview-container');
+    const previewImg = document.getElementById('preview-img');
+    const cancelImgBtn = document.getElementById('cancel-img-btn');
+    const voiceBtn = document.getElementById('voice-btn');
+    const welcomeScreen = document.getElementById('welcome-screen');
+    const apiKeyInput = document.getElementById('api-key-input');
+
+    let chatHistory = [];
+    let selectedImageBase64 = null;
+    let selectedImageType = null;
+
+    // localStorage থেকে আগের সংরক্ষিত কি লোড করা
+    if(localStorage.getItem('gemini_api_key')) {
+        apiKeyInput.value = localStorage.getItem('gemini_api_key');
+    }
+
+    // নতুন কি ইনপুট দিলে তা লোকাল স্টোরেজে সেভ হবে
+    apiKeyInput.addEventListener('input', function() {
+        localStorage.setItem('gemini_api_key', this.value.trim());
+    });
+
+    // সাইডবার কন্ট্রোল
+    toggleSidebar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sidebar.classList.toggle('open');
+        sidebarOverlay.classList.toggle('show');
+    });
+
+    sidebarOverlay.addEventListener('click', () => {
+        sidebar.classList.remove('open');
+        sidebarOverlay.classList.remove('show');
+    });
+
+    function createNewChat() {
+        chatHistory = [];
+        const messages = chatBox.querySelectorAll('.message');
+        messages.forEach(msg => msg.remove());
+        welcomeScreen.style.display = 'flex';
+        sidebar.classList.remove('open');
+        sidebarOverlay.classList.remove('show');
+    }
+
+    // ইমেজ ইনপুট হ্যান্ডলার
+    fileInput.addEventListener('change', function() {
+        const file = this.files[0];
+        if (file) {
+            selectedImageType = file.type;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                selectedImageBase64 = e.target.result.split(',')[1];
+                previewImg.src = e.target.result;
+                imagePreviewContainer.style.display = 'flex';
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    cancelImgBtn.addEventListener('click', function() {
+        selectedImageBase64 = null;
+        selectedImageType = null;
+        fileInput.value = '';
+        imagePreviewContainer.style.display = 'none';
+    });
+
+    // ভয়েস রিকগনিশন (STT)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.lang = 'bn-BD'; 
+
+        voiceBtn.addEventListener('click', function() { recognition.start(); });
+        recognition.onstart = function() { voiceBtn.classList.add('recording'); };
+        recognition.onresult = function(event) { userInput.value = event.results[0][0].transcript; };
+        recognition.onend = function() { voiceBtn.classList.remove('recording'); };
+    } else {
+        voiceBtn.style.display = 'none';
+    }
+
+    // কথা বলার ফিচার (TTS)
+    function speakText(text) {
+        if (!window.speechSynthesis) return;
+        const cleanText = text.replace(/[#*`_]/g, ''); 
+        window.speechSynthesis.cancel(); 
+        const utterance = new SpeechSynthesisUtterance(cleanText);
+        utterance.lang = /[অ-হ]/.test(cleanText) ? 'bn-BD' : 'en-US';
+        window.speechSynthesis.speak(utterance);
+    }
+
+    // মেসেজ সেন্ডিং প্রোসেস
+    async function sendMessage() {
+        const text = userInput.value.trim();
+        const currentApiKey = apiKeyInput.value.trim();
+
+        if (!currentApiKey) {
+            alert("দয়া করে প্রথমে সাইডবার (☰) খুলে আপনার Gemini API Key টি বসান!");
+            return;
+        }
+
+        if (text === '' && !selectedImageBase64) return;
+
+        if(welcomeScreen.style.display !== 'none') {
+            welcomeScreen.style.display = 'none';
+        }
+
+        const currentImgSrc = previewImg.src;
+        const imgToSendBase64 = selectedImageBase64;
+        const imgToSendType = selectedImageType;
+
+        appendUserMessage(text, currentImgSrc);
+        userInput.value = '';
+        cancelImgBtn.click();
+        showLoading(true);
+
+        try {
+            const botResponse = await getAIResponse(text, imgToSendBase64, imgToSendType, currentApiKey);
+            appendBotMessage(botResponse);
+            speakText(botResponse); 
+        } catch (error) {
+            console.error(error);
+            appendBotMessage("Something went wrong. Please check your API Key and try again.");
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    function appendUserMessage(text, imgSrc) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message', 'user-message');
+        if (imgSrc && selectedImageBase64) {
+            const img = document.createElement('img');
+            img.src = imgSrc;
+            img.classList.add('chat-image');
+            messageDiv.appendChild(img);
+        }
+        if (text) {
+            const p = document.createElement('p');
+            p.innerText = text;
+            messageDiv.appendChild(p);
+        }
+        chatBox.insertBefore(messageDiv, typingIndicator);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function appendBotMessage(text) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message', 'bot-message');
+        messageDiv.innerHTML = marked.parse(text);
+        chatBox.insertBefore(messageDiv, typingIndicator);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function showLoading(show) {
+        typingIndicator.style.display = show ? 'block' : 'none';
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // API কানেকশন
+    async function getAIResponse(userMessage, imgBase64, imgType, activeKey) {
+        let model = "gemini-1.5-flash";
+        const systemInstruction = "You are Gemini, a large language model built by Google. The user's name is Shayaan. Always address him as Shayaan when appropriate. Answer his queries with deep intelligence and structure. If he talks in Bengali, respond in flawless, natural Bengali. Use markdown for lists and bold styling. Keep responses sweet and smart.";
+
+        let userPart = [];
+        if (imgBase64) {
+            userPart.push({ inlineData: { mimeType: imgType, data: imgBase64 } });
+        }
+        if (userMessage || !imgBase64) {
+            userPart.push({ text: userMessage || "Describe this image" });
+        }
+        
+        chatHistory.push({ role: "user", parts: userPart });
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${activeKey}`;
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                contents: chatHistory,
+                systemInstruction: { parts: [{ text: systemInstruction }] }
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("API Request Failed");
+        }
+
+        const data = await response.json();
+        if (data.candidates && data.candidates[0].content && data.candidates[0].content.parts[0].text) {
+            const botText = data.candidates[0].content.parts[0].text;
+            chatHistory.push({ role: "model", parts: [{ text: botText }] });
+            return botText;
+        } else {
+            throw new Error("Invalid Object Structure");
+        }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    userInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') sendMessage();
+    });
+</script>
+
+</body>
+</html>
+
